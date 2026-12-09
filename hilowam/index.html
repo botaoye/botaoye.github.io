@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Predict Less, See More, Act Better: Rethinking the Future in World Action Models</title>
+  <meta name="description" content="World action models co-train a robot policy with video prediction. We find that video prediction helps the policy not by giving it an accurate future, but by teaching it where to look. HiLo-WAM predicts the future in low detail and sees the present in high detail.">
+
+  <meta property="og:title" content="Predict Less, See More, Act Better (HiLo-WAM)">
+  <meta property="og:description" content="Video prediction teaches a robot policy where to look. Predict a coarse future, see the present in detail: 51.9% to 80.4% on LIBERO-Plus, no video denoising at test time.">
+  <meta property="og:image" content="assets/fig/fig1_teaser.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="stylesheet" href="./static/css/hilowam.css">
+  <link rel="icon" href="./assets/favicon/favicon.ico">
+  <link rel="apple-touch-icon" href="./assets/favicon/apple-touch-icon.png">
+
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script defer src="./static/js/page.js"></script>
+</head>
+<body>
+
+<!-- ============================================================ title ======= -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title title-hilo">
+            Predict <span class="lo">Less</span>, See <span class="hi">More</span>, Act Better
+          </h1>
+          <h2 class="title is-4 publication-title" style="font-weight:500">Rethinking the Future in World Action Models</h2>
+          <div class="venue-badge">HiLo-WAM &middot; under review</div>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="https://botaoye.github.io/">Botao Ye</a>,</span>
+            <span class="author-block"><a href="https://zhangcyg.github.io/">Chenyangguang Zhang</a>,</span>
+            <span class="author-block">Boqi Chen,</span>
+            <span class="author-block"><a href="https://renezurbruegg.github.io/">René Zurbrügg</a>,</span>
+            <span class="author-block"><a href="https://sunghwanhong.github.io/">Sunghwan Hong</a>,</span>
+            <span class="author-block"><a href="https://people.inf.ethz.ch/pomarc">Marc Pollefeys</a></span>
+          </div>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">ETH Zurich</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark is-static-soon" aria-disabled="true">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Paper (soon)</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark is-static-soon" aria-disabled="true">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Code (soon)</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#bibtex" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-quote-left"></i></span><span>BibTeX</span>
+                </a>
+              </span>
+            </div>
+          </div>
+
+          <div class="qa">
+            <div class="q">World action models learn to act by predicting the future. What does the predicted future actually give the policy?</div>
+            <div class="a">Not an accurate future &mdash; video prediction teaches the policy <b>where to look</b>.</div>
+            <div class="rule">
+              So <span class="lo">predict less</span>: a coarse future with 6&times; fewer tokens is a better target.
+              And <span class="hi">see more</span>: pretrained visual features as input make the policy robust.
+              No video denoising at test time.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= hero videos ======= -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="vgrid">
+      <div></div>
+      <div class="colhead">New background<small>put the bowl on the plate</small></div>
+      <div class="colhead">New camera pose<small>put the bowl on the stove</small></div>
+      <div class="colhead">Sensor noise<small>put the wine bottle on the cabinet</small></div>
+      <div class="colhead">New layout<small>turn on the stove</small></div>
+
+      <div class="rowhead fw">Fast-WAM<br>recipe</div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/bg_fastwam.jpg" aria-label="Fast-WAM rollout with a new background: fails"><source src="./assets/video/bg_fastwam.mp4" type="video/mp4"></video><span class="badge-no" aria-hidden="true">&#x2715;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/cam_fastwam.jpg" aria-label="Fast-WAM rollout with a new camera pose: fails"><source src="./assets/video/cam_fastwam.mp4" type="video/mp4"></video><span class="badge-no" aria-hidden="true">&#x2715;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/noise_fastwam.jpg" aria-label="Fast-WAM rollout with sensor noise: fails"><source src="./assets/video/noise_fastwam.mp4" type="video/mp4"></video><span class="badge-no" aria-hidden="true">&#x2715;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/layout_fastwam.jpg" aria-label="Fast-WAM rollout with a new layout: fails"><source src="./assets/video/layout_fastwam.mp4" type="video/mp4"></video><span class="badge-no" aria-hidden="true">&#x2715;</span></div>
+
+      <div class="rowhead hl">HiLo-WAM</div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/bg_hilo.jpg" aria-label="HiLo-WAM rollout with a new background: succeeds"><source src="./assets/video/bg_hilo.mp4" type="video/mp4"></video><span class="badge-ok" aria-hidden="true">&#x2713;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/cam_hilo.jpg" aria-label="HiLo-WAM rollout with a new camera pose: succeeds"><source src="./assets/video/cam_hilo.mp4" type="video/mp4"></video><span class="badge-ok" aria-hidden="true">&#x2713;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/noise_hilo.jpg" aria-label="HiLo-WAM rollout with sensor noise: succeeds"><source src="./assets/video/noise_hilo.mp4" type="video/mp4"></video><span class="badge-ok" aria-hidden="true">&#x2713;</span></div>
+      <div class="vcell"><video data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/layout_hilo.jpg" aria-label="HiLo-WAM rollout with a new layout: succeeds"><source src="./assets/video/layout_hilo.mp4" type="video/mp4"></video><span class="badge-ok" aria-hidden="true">&#x2713;</span></div>
+    </div>
+    <p class="video-note">
+      LIBERO-Plus: the same task and initial state for both policies in each column, trained with the same data and budget.
+      Tasks on which the Fast-WAM recipe fails for two training seeds; 2&times; speed.
+    </p>
+  </div>
+</section>
+
+<!-- ================================================== headline numbers ===== -->
+<section class="section band">
+  <div class="container is-max-desktop">
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value">51.9<small>&rarr;</small>80.4</div>
+        <div class="stat-label">LIBERO-Plus success, Fast-WAM recipe to HiLo-WAM, same training budget</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">6<small>&times;</small></div>
+        <div class="stat-label">fewer predicted future tokens (196 &rarr; 32), and a better policy</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">0</div>
+        <div class="stat-label">video denoising steps at test time: one pass from pure noise</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">0<small>&rarr;</small>55<small>%</small></div>
+        <div class="stat-label">real-robot success out of distribution, Fast-WAM to HiLo-WAM</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================= findings ====== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="section-kicker">What does video prediction provide?</div>
+    <h2 class="title is-3 has-text-centered">Four findings, one factor at a time</h2>
+    <p class="section-lead">
+      We start from the Fast-WAM recipe &mdash; a Wan2.2-5B video expert and an action expert sharing attention &mdash; and change
+      a single factor per comparison, with the same architecture, data and training budget. Standard LIBERO is saturated (97&ndash;98%
+      for every co-trained policy), so we measure robustness on LIBERO-Plus, which perturbs the same tasks in seven ways.
+    </p>
+
+    <!-- Finding 1 -->
+    <div class="finding">
+      <div class="finding-num">Finding 1</div>
+      <h3>Video prediction teaches the policy where to look</h3>
+      <p class="sub">
+        We blur random image cells and measure how much the predicted actions change. Without the video loss, the policy's
+        saliency is scattered over the scene. With it, the saliency concentrates on the object the task is about &mdash; and
+        more so when the action tokens also attend to the future tokens.
+      </p>
+      <figure class="fig">
+        <img src="./assets/fig/fig4_saliency.jpg" loading="lazy"
+             alt="Occlusion saliency of the predicted actions in three scenes, without the video loss, with it, and with attention to the future tokens; the task-relevant object is outlined.">
+      </figure>
+      <div class="columns is-variable is-6">
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">Focus on the task object <span class="dim" style="font-weight:400;color:var(--soft)">(1 = no preference)</span></div>
+            <div class="bar-row"><div class="bl">no video loss</div><div class="bar-track"><div class="bar-fill" data-w="66.1%"></div><div class="bar-val" style="left:66.1%">1.19&times;</div></div></div>
+            <div class="bar-row"><div class="bl">+ video loss</div><div class="bar-track"><div class="bar-fill lo" style="opacity:.6" data-w="77.8%"></div><div class="bar-val" style="left:77.8%">1.40&times;</div></div></div>
+            <div class="bar-row"><div class="bl">+ action reads the future tokens</div><div class="bar-track"><div class="bar-fill lo" data-w="84.4%"></div><div class="bar-val" style="left:84.4%">1.52&times;</div></div></div>
+            <div class="bars-note">Share of saliency on the object divided by the share of the image it covers; mean over 351 frames.</div>
+          </div>
+        </div>
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">LIBERO-Plus success</div>
+            <div class="bar-row"><div class="bl">no video loss</div><div class="bar-track"><div class="bar-fill" data-w="46.2%"></div><div class="bar-val" style="left:46.2%">41.6%</div></div></div>
+            <div class="bar-row"><div class="bl">+ video loss (Fast-WAM)</div><div class="bar-track"><div class="bar-fill lo" style="opacity:.6" data-w="57.7%"></div><div class="bar-val" style="left:57.7%">51.9%</div></div></div>
+            <div class="bar-row"><div class="bl">+ action reads the future tokens</div><div class="bar-track"><div class="bar-fill lo" data-w="77.8%"></div><div class="bar-val" style="left:77.8%">70.0%</div></div></div>
+            <div class="bars-note">Full-resolution future of the Fast-WAM recipe; everything else fixed.</div>
+          </div>
+        </div>
+      </div>
+      <div class="takeaway lo">
+        <b>Takeaway.</b> Predicting how the scene will change requires locating the object about to be manipulated, and the
+        policy inherits this focus through the shared attention. The sharper focus comes with a large gain in robustness.
+      </div>
+    </div>
+
+    <!-- Finding 2 -->
+    <div class="finding">
+      <div class="finding-num">Finding 2</div>
+      <h3>The future need not be generated: future tokens are supervised registers</h3>
+      <p class="sub">
+        If the action read the predicted future, a more accurate prediction should help. On one trained model, we vary only what the
+        future tokens contain at inference. Pure noise passed through the video model once works as well as a fully denoised future.
+        But the tokens themselves, and the video loss that supervises them, cannot be removed.
+      </p>
+      <div class="columns is-variable is-6">
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">Content of the future tokens at inference</div>
+            <div class="bar-row"><div class="bl">jointly denoised future</div><div class="bar-track"><div class="bar-fill" data-w="81.6%"></div><div class="bar-val" style="left:81.6%">75.1%</div></div></div>
+            <div class="bar-row"><div class="bl">fully denoised prediction</div><div class="bar-track"><div class="bar-fill" data-w="81.7%"></div><div class="bar-val" style="left:81.7%">75.1%</div></div></div>
+            <div class="bar-row"><div class="bl">learned constant, one pass</div><div class="bar-track"><div class="bar-fill" data-w="83.0%"></div><div class="bar-val" style="left:83.0%">76.4%</div></div></div>
+            <div class="bar-row"><div class="bl"><b style="color:var(--lo)">pure noise, one pass</b></div><div class="bar-track"><div class="bar-fill lo" data-w="83.1%"></div><div class="bar-val" style="left:83.1%">76.4%</div></div></div>
+          </div>
+        </div>
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">What cannot be removed</div>
+            <div class="bar-row"><div class="bl">default</div><div class="bar-track"><div class="bar-fill lo" data-w="83.1%"></div><div class="bar-val" style="left:83.1%">76.4%</div></div></div>
+            <div class="bar-row"><div class="bl">tokens dropped at inference</div><div class="bar-track"><div class="bar-fill bad" data-w="0.7%"></div><div class="bar-val" style="left:0.7%">0.6%</div></div></div>
+            <div class="bar-row"><div class="bl">video loss removed</div><div class="bar-track"><div class="bar-fill bad" data-w="52.6%"></div><div class="bar-val" style="left:52.6%">48.4%</div></div></div>
+            <div class="bar-row"><div class="bl">unrelated prediction target</div><div class="bar-track"><div class="bar-fill bad" data-w="42.9%"></div><div class="bar-val" style="left:42.9%">39.5%</div></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="bars-note" style="text-align:center">LIBERO-Plus success; coarse future with 64 tokens that the action attends to.</p>
+      <div class="takeaway lo">
+        <b>Takeaway.</b> The future tokens are registers in which the model stores intermediate results for the action to read &mdash;
+        computed in a single pass from the current frame and the instruction. Unlike the registers of vision Transformers, they are
+        useful only when supervised by the real future: video prediction is what writes <i>where to look</i> into them.
+      </div>
+    </div>
+
+    <!-- Finding 3 -->
+    <div class="finding">
+      <div class="finding-num lo">Finding 3 &middot; Predict less</div>
+      <h3>A coarse future is a better target, and more detail hurts</h3>
+      <p class="sub">
+        Locating a target takes little detail. Halving the spatial and temporal resolution of the predicted video improves the
+        policy by more than 6 points, keeps its focus on the task object (1.51&times;), and keeps that focus more stable when the
+        scene is perturbed. Making the future denser hurts: the densest future of the Fast-WAM recipe is worse than not predicting
+        video at all.
+      </p>
+      <div class="columns is-variable is-6 is-vcentered">
+        <div class="column is-7">
+          <svg class="chart" viewBox="0 0 720 400" role="img" aria-labelledby="tk-title tk-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="tk-title">LIBERO-Plus success against the number of predicted future tokens</title>
+<desc id="tk-desc">With a coarse future that the action attends to, success rises from 64.8% at 4 tokens to 76.1% at 32 and 76.4% at 64 tokens, then drops to 73.6% at 128. With the full-resolution future of the Fast-WAM recipe, success falls from 64.6% at 98 tokens to 51.9% at 196 and 36.8% at 784, below the 41.6% of a policy without video prediction. HiLo-WAM reaches 80.4% with 32 tokens.</desc>
+<defs><marker id="tk-arr" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L7,3 z" fill="#d97e00"/></marker></defs>
+<line x1="60" x2="696" y1="344.0" y2="344.0" class="grid"/>
+<text x="50" y="348.0" class="tick" text-anchor="end">30</text>
+<line x1="60" x2="696" y1="290.7" y2="290.7" class="grid"/>
+<text x="50" y="294.7" class="tick" text-anchor="end">40</text>
+<line x1="60" x2="696" y1="237.3" y2="237.3" class="grid"/>
+<text x="50" y="241.3" class="tick" text-anchor="end">50</text>
+<line x1="60" x2="696" y1="184.0" y2="184.0" class="grid"/>
+<text x="50" y="188.0" class="tick" text-anchor="end">60</text>
+<line x1="60" x2="696" y1="130.7" y2="130.7" class="grid"/>
+<text x="50" y="134.7" class="tick" text-anchor="end">70</text>
+<line x1="60" x2="696" y1="77.3" y2="77.3" class="grid"/>
+<text x="50" y="81.3" class="tick" text-anchor="end">80</text>
+<line x1="60" x2="696" y1="24.0" y2="24.0" class="grid"/>
+<text x="50" y="28.0" class="tick" text-anchor="end">90</text>
+<text x="91.0" y="364" class="tick" text-anchor="middle">4</text>
+<text x="165.7" y="364" class="tick" text-anchor="middle">8</text>
+<text x="240.3" y="364" class="tick" text-anchor="middle">16</text>
+<text x="315.0" y="364" class="tick" text-anchor="middle">32</text>
+<text x="389.6" y="364" class="tick" text-anchor="middle">64</text>
+<text x="464.3" y="364" class="tick" text-anchor="middle">128</text>
+<text x="539.0" y="364" class="tick" text-anchor="middle">256</text>
+<text x="613.6" y="364" class="tick" text-anchor="middle">512</text>
+<text x="688.3" y="364" class="tick" text-anchor="middle">1024</text>
+<line x1="60" x2="696" y1="344" y2="344" class="axis"/>
+<text x="378" y="388" class="axlabel" text-anchor="middle">predicted future tokens (log scale)</text>
+<text transform="translate(16 184) rotate(-90)" class="axlabel" text-anchor="middle">LIBERO-Plus success (%)</text>
+<line x1="60" x2="696" y1="282.1" y2="282.1" class="ref"/>
+<text x="68" y="275.1" class="reflab">no video prediction 41.6</text>
+<path d="M435.5,159.6 L510.2,227.0 L584.9,249.5 L659.5,307.8" class="ln full"/>
+<g class="pt full"><circle cx="435.5" cy="159.6" r="5.5"/><title>98 tokens: 64.6%</title></g>
+<g class="pt full"><circle cx="510.2" cy="227.0" r="5.5"/><title>196 tokens: 51.9%</title></g>
+<g class="pt full"><circle cx="584.9" cy="249.5" r="5.5"/><title>392 tokens: 47.7%</title></g>
+<g class="pt full"><circle cx="659.5" cy="307.8" r="5.5"/><title>784 tokens: 36.8%</title></g>
+<path d="M91.0,158.5 L165.7,147.0 L240.3,117.3 L315.0,97.9 L389.6,96.4 L464.3,111.6" class="ln low"/>
+<g class="pt low"><circle cx="91.0" cy="158.5" r="5.5"/><title>4 tokens: 64.8%</title></g>
+<g class="pt low"><circle cx="165.7" cy="147.0" r="5.5"/><title>8 tokens: 66.9%</title></g>
+<g class="pt low"><circle cx="240.3" cy="117.3" r="5.5"/><title>16 tokens: 72.5%</title></g>
+<g class="pt low"><circle cx="315.0" cy="97.9" r="5.5"/><title>32 tokens: 76.1%</title></g>
+<g class="pt low"><circle cx="389.6" cy="96.4" r="5.5"/><title>64 tokens: 76.4%</title></g>
+<g class="pt low"><circle cx="464.3" cy="111.6" r="5.5"/><title>128 tokens: 73.6%</title></g>
+<text x="594.9" y="239.5" class="lab full">full-resolution future</text>
+<text x="91.0" y="181.3" class="lab low">coarse future, attended</text>
+<circle cx="510.2" cy="227.0" r="8" class="fw"/><text x="522.2" y="245.0" class="mark">Fast-WAM recipe 51.9</text>
+<polygon points="315.0,64.2 317.7,71.5 325.4,71.8 319.4,76.6 321.4,84.1 315.0,79.8 308.5,84.1 310.6,76.6 304.5,71.8 312.3,71.5" class="star"><title>HiLo-WAM: 32 tokens, 80.4%</title></polygon>
+<text x="331.0" y="80.2" class="mark hi">HiLo-WAM 80.4</text>
+<text x="301.0" y="73.2" class="mark see" text-anchor="end">+ see more</text>
+<path d="M504.2,219.0 Q403.6,197.0 323.0,106.9" class="pl" marker-end="url(#tk-arr)"/>
+<text x="397.6" y="201.0" class="mark lo" text-anchor="end">predict less</text>
+</svg>
+        </div>
+        <div class="column is-5">
+          <div class="bars">
+            <div class="bars-title">Richer targets on top of the coarse RGB future</div>
+            <div class="dbar-row"><div class="bl">weight on temporal change</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill" style="left:66.7%;width:5.9%"></div></div><div class="dv neu">+0.7</div></div>
+            <div class="dbar-row"><div class="bl">weight on fine detail</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill" style="left:63.1%;width:3.6%"></div></div><div class="dv neu">&minus;0.4</div></div>
+            <div class="dbar-row"><div class="bl">future given the actions</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill" style="left:61.3%;width:5.3%"></div></div><div class="dv neu">&minus;0.6</div></div>
+            <div class="dbar-row"><div class="bl">depth, extra head</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill" style="left:53.6%;width:13.1%"></div></div><div class="dv neu">&minus;1.6</div></div>
+            <div class="dbar-row"><div class="bl">depth beside RGB</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill bad" style="left:44.7%;width:22.0%"></div></div><div class="dv neg">&minus;2.6</div></div>
+            <div class="dbar-row"><div class="bl">depth instead of RGB</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill bad" style="left:38.7%;width:28.0%"></div></div><div class="dv neg">&minus;3.4</div></div>
+            <div class="dbar-row"><div class="bl">feature alignment (REPA)</div><div class="dbar-track" style="--zero:66.7%"><span class="zero"></span><div class="dbar-fill bad" style="left:23.3%;width:43.4%"></div></div><div class="dv neg">&minus;5.2</div></div>
+            <div class="bars-note">Change in LIBERO-Plus success (points). Red: a drop beyond evaluation noise. None of the richer targets helps.</div>
+          </div>
+        </div>
+      </div>
+      <div class="takeaway lo">
+        <b>Takeaway.</b> Video prediction is necessary, but a coarse RGB future suffices: with the action attending to it,
+        32 future tokens work as well as 64, and more tokens or richer targets such as depth and semantic features bring no gain.
+      </div>
+    </div>
+
+    <!-- Finding 4 -->
+    <div class="finding">
+      <div class="finding-num hi">Finding 4 &middot; See more</div>
+      <h3>The same features help as an input, not as a target</h3>
+      <p class="sub">
+        Where the policy looks is learned through video prediction; what it sees there is determined by its input. We feed the patch
+        features of a frozen DINOv3 encoder as an input for the current frame, or predict them as a target for the future frame, or both.
+      </p>
+      <div class="columns is-variable is-6">
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">Pretrained features: input or target?</div>
+            <div class="bar-row"><div class="bl">no features</div><div class="bar-track"><div class="bar-fill" data-w="84.6%"></div><div class="bar-val" style="left:84.6%">76.1%</div></div></div>
+            <div class="bar-row"><div class="bl">as a prediction target</div><div class="bar-track"><div class="bar-fill bad" data-w="81.0%"></div><div class="bar-val" style="left:81.0%">72.9%</div></div></div>
+            <div class="bar-row"><div class="bl"><b style="color:var(--hi)">as an input</b></div><div class="bar-track"><div class="bar-fill hi" data-w="88.5%"></div><div class="bar-val" style="left:88.5%">79.6%</div></div></div>
+            <div class="bar-row"><div class="bl">both</div><div class="bar-track"><div class="bar-fill hi" style="opacity:.6" data-w="88.2%"></div><div class="bar-val" style="left:88.2%">79.4%</div></div></div>
+            <div class="bars-note">LIBERO-Plus success, coarse future with 32 tokens.</div>
+          </div>
+        </div>
+        <div class="column">
+          <div class="bars">
+            <div class="bars-title">Gain from features as input, by perturbation</div>
+            <div class="dbar-row"><div class="bl">new background</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill hi" style="left:16.7%;width:70.8%"></div></div><div class="dv pos">+17.0</div></div>
+            <div class="dbar-row"><div class="bl">sensor noise</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:16.7%;width:20.8%"></div></div><div class="dv neu">+5.0</div></div>
+            <div class="dbar-row"><div class="bl">camera</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:16.7%;width:20.8%"></div></div><div class="dv neu">+5.0</div></div>
+            <div class="dbar-row"><div class="bl">robot initial state</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:16.7%;width:4.2%"></div></div><div class="dv neu">+1.0</div></div>
+            <div class="dbar-row"><div class="bl">language</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:16.7%;width:2.1%"></div></div><div class="dv neu">+0.5</div></div>
+            <div class="dbar-row"><div class="bl">light</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:8.3%;width:8.3%"></div></div><div class="dv neu">&minus;2.0</div></div>
+            <div class="dbar-row"><div class="bl">layout</div><div class="dbar-track" style="--zero:16.7%"><span class="zero"></span><div class="dbar-fill" style="left:8.3%;width:8.3%"></div></div><div class="dv neu">&minus;2.0</div></div>
+            <div class="bars-note">Change in success (points, 200 tasks each). Green: beyond the per-perturbation noise of 8 points.</div>
+          </div>
+        </div>
+      </div>
+      <div class="takeaway">
+        <b>Takeaway.</b> The features change <i>what</i> the policy sees rather than <i>where</i> it looks, which is why they help most
+        when the background changes. Depth behaves the same way: a measured depth map as input adds 3.4 points, while depth
+        estimated from the RGB frame adds nothing &mdash; an input helps only when it carries information the frame does not.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== method ====== -->
+<section class="section band">
+  <div class="container is-max-desktop">
+    <div class="section-kicker">HiLo-WAM</div>
+    <h2 class="title is-3 has-text-centered">Predict the future in low detail, see the present in high detail</h2>
+
+    <div class="idea-grid">
+      <div class="idea prior">
+        <h3>Lo: a coarse future</h3>
+        <p>The prediction target is the future video at half the spatial and temporal resolution of the Fast-WAM recipe:
+          a single latent step at 128&times;256, 32 tokens instead of 196. The action tokens attend to the future tokens;
+          the video loss is unchanged.</p>
+      </div>
+      <div class="idea pixels">
+        <h3>Hi: a rich present</h3>
+        <p>The current frame stays at full resolution, and frozen DINOv3 features are injected twice: concatenated with the
+          frame latents before the patch embedding, and added after four middle blocks. With a depth sensor, the depth map
+          enters the same way (HiLo-WAM-D).</p>
+      </div>
+    </div>
+
+    <figure class="fig">
+      <img src="./assets/fig/fig2_overview.jpg" loading="lazy"
+           alt="Overview of HiLo-WAM. (a) Model and training: the current frame enters at full resolution through VAE latents and DINOv3 features; the model predicts a coarse future video chunk and the action expert attends to all video tokens. (b) Inference: the future tokens start from pure noise, the video expert runs once with its keys and values cached, and only the actions are denoised.">
+      <figcaption>
+        At inference the future tokens start from pure noise, the video expert runs once with its keys and values cached,
+        and only the actions are denoised: 599&nbsp;ms per action chunk, comparable to a policy without future tokens (572&nbsp;ms)
+        and 1.7&times; faster than joint denoising.
+      </figcaption>
+    </figure>
+
+    <h3 class="title is-4 has-text-centered" style="margin-top:2.4rem">From the Fast-WAM recipe to HiLo-WAM</h3>
+    <p class="section-lead" style="margin-bottom:0.6rem">Each step adds one change; all share code, data, training budget and evaluation.</p>
+    <div class="stairs" aria-label="LIBERO-Plus success along the path from the Fast-WAM recipe to HiLo-WAM">
+      <div class="step"><div class="gain"></div><div class="num">51.9</div><div class="col" data-h="calc((100% - 3.2rem) * 0.577)"></div></div>
+      <div class="step"><div class="gain">+15.6</div><div class="num" style="color:var(--lo)">67.6</div><div class="col lo" style="opacity:.75" data-h="calc((100% - 3.2rem) * 0.751)"></div></div>
+      <div class="step"><div class="gain">+8.6</div><div class="num" style="color:var(--lo)">76.1</div><div class="col lo" data-h="calc((100% - 3.2rem) * 0.846)"></div></div>
+      <div class="step"><div class="gain">+4.3</div><div class="num" style="color:var(--hi)">80.4</div><div class="col hi" data-h="calc((100% - 3.2rem) * 0.893)"></div></div>
+      <div class="step"><div class="gain">+3.4</div><div class="num" style="color:var(--hi)">83.8</div><div class="col hi" style="opacity:.7" data-h="calc((100% - 3.2rem) * 0.931)"></div></div>
+    </div>
+    <div class="step-labels">
+      <div><b>Fast-WAM recipe</b><br>196 tokens</div>
+      <div>+ coarse future<br>32 tokens</div>
+      <div>+ action reads the<br>future tokens</div>
+      <div><b>+ pretrained features</b><br>= HiLo-WAM</div>
+      <div>+ depth input<br>= HiLo-WAM-D</div>
+    </div>
+    <p class="table-note" style="margin-top:0.8rem">
+      LIBERO-Plus success (%), 1,400-task subset; the standard deviation over training seeds is 1.4 points.
+      Along the whole path, latency grows by less than 5%.
+    </p>
+  </div>
+</section>
+
+<!-- ========================================================== results ====== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="section-kicker">Results</div>
+    <h2 class="title is-3 has-text-centered">Best without robot-data pretraining, on two benchmarks</h2>
+
+    <div class="columns is-variable is-6">
+      <div class="column">
+        <h3 class="title is-5 has-text-centered">LIBERO-Plus (all 10,030 tasks)</h3>
+        <div class="table-wrap">
+          <table class="results">
+            <thead>
+              <tr><th rowspan="2">Method</th><th rowspan="2">Robot<br>pretrain.</th><th colspan="2" class="group sep">LIBERO-Plus</th></tr>
+              <tr><th class="sep">raw</th><th>clean</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>&pi;<sub>0</sub></td><td>&#10003;</td><td class="sep">53.6</td><td class="dim">&ndash;</td></tr>
+              <tr><td>OpenVLA-OFT</td><td>&#10003;</td><td class="sep">69.6</td><td class="dim">&ndash;</td></tr>
+              <tr><td>&pi;<sub>0.5</sub></td><td>&#10003;</td><td class="sep dim">&ndash;</td><td>85.7</td></tr>
+              <tr><td>GAM</td><td>&#10003;</td><td class="sep dim">&ndash;</td><td>85.5</td></tr>
+              <tr><td>Flex-&pi;</td><td>&#10003;</td><td class="sep dim">&ndash;</td><td>88.6</td></tr>
+              <tr class="rule-above"><td>Fast-WAM</td><td class="dim">&ndash;</td><td class="sep">49.0</td><td>70.8</td></tr>
+              <tr><td>Faster-WAM</td><td class="dim">&ndash;</td><td class="sep">73.6</td><td class="dim">&ndash;</td></tr>
+              <tr><td>DreamWAM</td><td class="dim">&ndash;</td><td class="sep">75.5</td><td class="dim">&ndash;</td></tr>
+              <tr><td>JEPA-WAM</td><td class="dim">&ndash;</td><td class="sep">79.2</td><td class="dim">&ndash;</td></tr>
+              <tr class="ours rule-above"><td>HiLo-WAM</td><td class="dim">&ndash;</td><td class="sep">79.5</td><td>84.0</td></tr>
+              <tr class="ours"><td>HiLo-WAM-D</td><td class="dim">&ndash;</td><td class="sep best">82.1</td><td class="best">86.2</td></tr>
+              <tr class="ours"><td>HiLo-WAM, 14B</td><td>&#10003;</td><td class="sep">84.3</td><td>88.0</td></tr>
+              <tr class="ours"><td>HiLo-WAM-D, 14B</td><td>&#10003;</td><td class="sep best">87.7</td><td class="best">91.1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">
+          The official code appends the perturbation to the instruction (raw); some works restore the original (clean).
+          Without pretraining, HiLo-WAM-D even passes &pi;<sub>0.5</sub> and GAM.
+        </p>
+      </div>
+      <div class="column">
+        <h3 class="title is-5 has-text-centered">RoboTwin 2.0 (official protocol)</h3>
+        <div class="table-wrap">
+          <table class="results">
+            <thead>
+              <tr><th>Method</th><th>Clean</th><th>Randomized</th><th>Avg.</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>WorldScape Policy 2.0</td><td>84.9</td><td>38.5</td><td>61.7</td></tr>
+              <tr><td>&pi;<sub>0.5</sub></td><td>70.7</td><td>46.0</td><td>58.3</td></tr>
+              <tr><td>Spatial Forcing</td><td>77.2</td><td>26.7</td><td>52.0</td></tr>
+              <tr><td>X-WAM</td><td>70.0</td><td>25.8</td><td>47.9</td></tr>
+              <tr><td>X-VLA</td><td>68.0</td><td>21.0</td><td>44.5</td></tr>
+              <tr><td>Fast-WAM</td><td>77.8</td><td>1.9</td><td>39.8</td></tr>
+              <tr class="ours rule-above"><td>HiLo-WAM</td><td class="best">88.6</td><td class="best">51.7</td><td class="best">70.1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">
+          50 bimanual tasks, 50 clean demonstrations each, 100 episodes per task. Other results from the official leaderboard
+          (selected rows).
+        </p>
+
+        <h3 class="title is-5 has-text-centered" style="margin-top:1.2rem">The recipe transfers across backbones</h3>
+        <div class="table-wrap">
+          <table class="results">
+            <thead>
+              <tr><th>Backbone</th><th>Original</th><th>+ HiLo</th><th>+ HiLo + D</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Wan2.2 video, 5B</td><td>51.9</td><td class="best">80.4</td><td class="best">83.8</td></tr>
+              <tr><td>Wan2.1 video, 14B*</td><td>81.1</td><td class="best">85.0</td><td class="best">87.6</td></tr>
+              <tr><td>Cosmos-Predict2.5, 2B</td><td>69.8</td><td class="best">76.0</td><td class="best">77.8</td></tr>
+              <tr><td>FLUX.2 Klein image, 4B</td><td>76.4</td><td class="best">85.2</td><td>84.4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">LIBERO-Plus, 1,400-task subset. *Pretrained on robot videos (the released VPP2 policy).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= real robot ====== -->
+<section class="section band">
+  <div class="container is-max-desktop">
+    <div class="section-kicker">Real world</div>
+    <h2 class="title is-3 has-text-centered">Out of distribution on a Franka robot: Fast-WAM 0%, HiLo-WAM 55%</h2>
+    <p class="section-lead">
+      Four tasks, 100 demonstrations each, a wrist camera and an external camera. Out of distribution, the objects are replaced by
+      unseen ones of the same category, or the external camera is moved to an unseen viewpoint. Same initial state for both policies.
+    </p>
+
+    <div class="cmp-tabs" id="robot-tabs" role="group" aria-label="Real-robot task">
+      <button class="is-active" aria-pressed="true" data-task="pick"
+              data-note="Pick and place with unseen objects: the instruction is unchanged, only the objects are new.">Pick &amp; place <small>&middot; unseen objects</small></button>
+      <button aria-pressed="false" data-task="stack"
+              data-note="Stack cubes with unseen cubes.">Stack cubes <small>&middot; unseen objects</small></button>
+      <button aria-pressed="false" data-task="kitchen"
+              data-note="Set the kitchen with the external camera moved to an unseen viewpoint.">Set kitchen <small>&middot; new camera view</small></button>
+      <button aria-pressed="false" data-task="drawer"
+              data-note="Drawer manipulation with the external camera moved to an unseen viewpoint.">Drawer <small>&middot; new camera view</small></button>
+    </div>
+    <div class="vpair">
+      <div>
+        <div class="vhead fw">Fast-WAM</div>
+        <div class="vcell"><video id="robot-fw" data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/robot_pick_fastwam.jpg" src="./assets/video/robot_pick_fastwam.mp4" aria-label="Fast-WAM real-robot rollout"></video><span class="badge-no" aria-hidden="true">&#x2715;</span></div>
+      </div>
+      <div>
+        <div class="vhead hl">HiLo-WAM</div>
+        <div class="vcell"><video id="robot-hl" data-autoplay muted loop playsinline preload="metadata" poster="./assets/video/robot_pick_hilo.jpg" src="./assets/video/robot_pick_hilo.mp4" aria-label="HiLo-WAM real-robot rollout"></video><span class="badge-ok" aria-hidden="true">&#x2713;</span></div>
+      </div>
+    </div>
+    <p class="cmp-note" id="robot-note">Pick and place with unseen objects: the instruction is unchanged, only the objects are new.</p>
+    <p class="video-note">6&times; speed; a finished clip holds its last frame.</p>
+
+    <div class="table-wrap" style="margin-top:1.6rem">
+      <table class="results">
+        <thead>
+          <tr>
+            <th rowspan="2">Method</th>
+            <th colspan="2" class="group sep">Pick</th><th colspan="2" class="group sep">Stack</th>
+            <th colspan="2" class="group sep">Kitchen</th><th colspan="2" class="group sep">Drawer</th>
+            <th colspan="2" class="group sep">Average</th>
+          </tr>
+          <tr>
+            <th class="sep">ID</th><th>OOD</th><th class="sep">ID</th><th>OOD</th><th class="sep">ID</th><th>OOD</th>
+            <th class="sep">ID</th><th>OOD</th><th class="sep">ID</th><th>OOD</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>&pi;<sub>0.5</sub></td><td class="sep">90</td><td>40</td><td class="sep">60</td><td>10</td><td class="sep">20</td><td>10</td><td class="sep">20</td><td>0</td><td class="sep">47.5</td><td>15.0</td></tr>
+          <tr><td>Fast-WAM</td><td class="sep">90</td><td>0</td><td class="sep">20</td><td>0</td><td class="sep">10</td><td>0</td><td class="sep">0</td><td>0</td><td class="sep">30.0</td><td>0.0</td></tr>
+          <tr class="ours rule-above"><td>HiLo-WAM</td><td class="sep best">90</td><td class="best">80</td><td class="sep best">60</td><td class="best">40</td><td class="sep best">50</td><td class="best">50</td><td class="sep best">80</td><td class="best">50</td><td class="sep best">70.0</td><td class="best">55.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">Success (%) over 10 trials per task and condition; same cameras and training budget for every policy.</p>
+  </div>
+</section>
+
+<!-- ======================================================== abstract ====== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            World action models co-train a robot policy with video prediction, and it is widely believed that predicting the future
+            better makes the policy act better. This work challenges this belief. We find that video prediction helps the policy not
+            by giving it an accurate future, but by teaching it where to look. With the video loss, the action focuses on the object
+            that the task is about, and the focus sharpens further when the action attends to the future tokens. These tokens need
+            not be denoised into a future: initialized with pure noise and passed through the video model once, they serve the policy
+            as well as a fully denoised prediction. They thus act as supervised registers, in which the model writes where to look.
+            Where to look can be taught by a coarse future, whereas what the policy sees there is determined by its input. This
+            suggests a simple rule: predict less and see more. Predicting the video at half the spatial and temporal resolution, with
+            6&times; fewer tokens, yields a better policy, while denser futures and richer targets such as depth or semantic features
+            bring no gain. Feeding the policy the features of a pretrained visual encoder, in turn, makes it markedly more robust to
+            distribution shift. The resulting model, HiLo-WAM, predicts the future in low detail and sees the present in high detail.
+            At equal training budget, it improves the Fast-WAM recipe from 51.9% to 80.4% on LIBERO-Plus, matches a 14B model
+            pretrained on robot video with a 5B backbone, and requires no video denoising at test time.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================= bibtex ====== -->
+<section class="section band" id="bibtex">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@misc{hilowam2026,
+  title   = {Predict Less, See More, Act Better: Rethinking the Future in World Action Models},
+  author  = {Ye, Botao and Zhang, Chenyangguang and Chen, Boqi and Zurbr{\"u}gg, Ren{\'e} and Hong, Sunghwan and Pollefeys, Marc},
+  year    = {2026}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <p>
+        Page template adapted from <a href="https://nerfies.github.io/">Nerfies</a>
+        (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).
+      </p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
