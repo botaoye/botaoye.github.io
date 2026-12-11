@@ -322,3 +322,9 @@ svg.tradeoff .pt:hover circle { r: 8; }
 svg.tradeoff .plab { fill: #6b7683; font-size: 12px; }
 svg.tradeoff .olab { fill: #2b64a6; font-size: 13px; font-weight: 700; }
 svg.tradeoff .arrow { stroke: #2b64a6; stroke-width: 1.8; stroke-dasharray: 5 4; }
+
+/* affiliations and equal-contribution note */
+.publication-authors .author-block + .author-block { margin-left: .15em; }
+.publication-authors sup { font-size: .62em; margin-left: .05em; }
+.equal-note { color: #666; margin-top: .15rem; }
+.affiliations .author-block + .author-block { margin-left: .9em; }

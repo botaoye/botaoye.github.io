@@ -339,3 +339,9 @@ details.abstract:not([open]) summary .when-open { display: none; }
   .qa .a { font-size: 1.15rem; }
   .step-labels div { font-size: 0.72rem; }
 }
+
+/* affiliations and equal-contribution note */
+.publication-authors .author-block + .author-block { margin-left: .15em; }
+.publication-authors sup { font-size: .62em; margin-left: .05em; }
+.equal-note { color: #666; margin-top: .15rem; }
+.affiliations .author-block + .author-block { margin-left: .9em; }
